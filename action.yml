@@ -1,0 +1,38 @@
+name: polyreadme
+description: Find the commands, versions and links that a translated README got wrong
+author: Amir Hashemi
+branding:
+  icon: globe
+  color: blue
+inputs:
+  source:
+    description: The README that the translations were made from
+    default: README.md
+  translations:
+    description: Translated files, separated by spaces. Empty means find them.
+    default: ""
+  strict:
+    description: Set to true to fail on notes as well as errors
+    default: "false"
+  fail:
+    description: Set to false to report without failing the job
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        SOURCE: ${{ inputs.source }}
+        TRANSLATIONS: ${{ inputs.translations }}
+        STRICT: ${{ inputs.strict }}
+        FAIL: ${{ inputs.fail }}
+        PYTHONPATH: ${{ github.action_path }}/src
+        PYTHONSAFEPATH: "1"
+      run: |
+        options=()
+        [ "$STRICT" = "true" ] && options+=(--strict)
+        [ "$FAIL" = "false" ] && options+=(--exit-zero)
+        read -r -a files <<< "$TRANSLATIONS"
+        python=$(command -v python3 || command -v python)
+        "$python" -m polyreadme --format md --exit-zero -- "$SOURCE" "${files[@]}" >> "$GITHUB_STEP_SUMMARY"
+        "$python" -m polyreadme --format github "${options[@]}" -- "$SOURCE" "${files[@]}"
