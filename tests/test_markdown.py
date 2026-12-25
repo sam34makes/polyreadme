@@ -20,6 +20,9 @@ def block(text, language="bash"):
         ("PS C:\\x> winget install foo", ["winget install foo"]),
         ("docker run \\\n  --rm image", ["docker run", "--rm image"]),
         ("mytool --fast", ["mytool --fast"]),
+        ("npm run dev -- --port 80  # hi", ["npm run dev -- --port 80"]),
+        ("docker run \\\n  -p 80:80 \\\n  x.io/a:2.4", ["docker run", "-p 80:80", "x.io/a:2.4"]),
+        ("pip install foo==۲.۴", ["pip install foo==۲.۴"]),
         ("# only a comment", []),
         ("echo سلام", []),
     ],
@@ -34,6 +37,15 @@ def test_plain_blocks_hold_only_known_commands():
     assert facts(text, "code") == []
 
 
+def test_a_prompt_marks_a_command_of_any_tool():
+    text = block("$ mytool add --v2\nadded 1 item\n$ mytool run \\\n  img:2.4", "console")
+    assert facts(text, "command") == ["mytool add --v2", "mytool run", "img:2.4"]
+
+
+def test_double_dash_is_a_comment_outside_the_shell():
+    assert facts(block("SELECT 1 -- why", "sql"), "code") == ["SELECT 1"]
+
+
 def test_code_blocks():
     assert facts(block("x = load('a b')  # hi", "python"), "code") == ["x = load('a b')"]
 
@@ -45,6 +57,20 @@ def test_nested_fences_and_quotes():
 
 def test_a_short_fence_does_not_close_a_long_one():
     assert facts("````md\n```\n````\n`foo-z`\n", "inline") == ["foo-z"]
+
+
+def test_code_on_one_line_between_three_backticks_opens_no_block():
+    text = "```npm ci```\n\nPython 3.12\n" + block("mytool --v2")
+    assert facts(text, "version") == ["Python 3.12"]
+    assert facts(text, "command") == ["npm ci", "mytool --v2"]
+
+
+@pytest.mark.parametrize("marker", ["- ", "1. ", "> * "])
+def test_a_block_that_starts_on_a_list_line(marker):
+    quote = "> " if marker.startswith(">") else "  "
+    text = f"{marker}```bash\n{quote}mytool --v2\n{quote}```\n\nPython 3.12\n"
+    assert facts(text, "command") == ["mytool --v2"]
+    assert facts(text, "version") == ["Python 3.12"]
 
 
 def test_inline_code():
