@@ -57,7 +57,7 @@ Ciò che un traduttore deve cambiare non è un errore: commenti, `your-branch-na
 
 ## Quanto funziona bene?
 
-È stato provato su 80 progetti pubblici mai usati durante lo sviluppo, con 361 traduzioni.
+La versione 0.1.0 è stata provata su 80 progetti pubblici mai usati durante lo sviluppo, con 361 traduzioni. Le versioni successive leggono più comandi, e la prova non è stata ripetuta.
 
 - Ha segnalato 343 dei 366 errori inseriti apposta in traduzioni reali (94%).
 - Circa metà degli avvisi sono problemi reali: su 20, un giudice AI indipendente ne ha considerati 11 reali, 6 innocui e 3 confronti sbagliati. Leggi quindi ogni avviso prima di correggere.
@@ -71,11 +71,14 @@ I [risultati](results/RESULTS.md) elencano tutti gli avvisi, con i link.
 - Presume che l'originale sia corretto. A volte è la traduzione ad avere ragione.
 - Confronta i fatti in base alla loro posizione nel file. Se la traduzione ha un ordine diverso, un comando sbagliato può diventare una nota.
 - Non apre i link e non confronta quelli relativi.
+- Legge il codice tra righe ` ``` ` o `~~~`. Il codice solo rientrato, o dentro `<pre>`, non viene controllato.
+- Controlla le versioni con un punto accanto a un nome con la maiuscola, come `Python 3.12`. Salta `Node 18`, `node 18.2`, "Python version 3.12" e le versioni alla fine di una cella di tabella.
 
 ## Lavori collegati
 
 - [Adejumo et al.](https://arxiv.org/abs/2508.02497) hanno tradotto 50 README in tedesco con due LLM. Hanno trovato errori negli URL nel 14% e nel 32% dei casi, e nel codice nel 2% e nel 18%.
-- [readme-i18n-sentinel](https://github.com/sugurutakahashi-1234/readme-i18n-sentinel) controlla che una traduzione abbia le stesse sezioni, posizioni e numero di righe.
+- [readme-i18n-sentinel](https://github.com/sugurutakahashi-1234/readme-i18n-sentinel) controlla che una traduzione abbia le stesse sezioni, posizioni e numero di righe e, con un'opzione, blocchi di codice identici.
+- [Co-op Translator](https://github.com/Azure/co-op-translator) traduce Markdown con un servizio LLM e salva un hash dell'originale, così può dire quali delle sue traduzioni sono vecchie. polyreadme non salva nulla, quindi funziona anche con traduzioni fatte a mano o con altri strumenti.
 
 ## Informazioni
 

@@ -1,4 +1,9 @@
 import json
+import os
+import shutil
+import subprocess
+import sys
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -92,3 +97,51 @@ def test_exit_codes(capsys, tmp_path, monkeypatch):
         main(["nope.md"])
     with pytest.raises(SystemExit):
         main(["--ignore", "("])
+
+
+@pytest.mark.parametrize("encoding", ["utf-8-sig", "utf-16"])
+def test_encodings_that_windows_tools_write(encoding, capsys, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    Path("README.md").write_text("```sh\nnpm ci --v2\n```", encoding)
+    Path("README.fa.md").write_text("```sh\nnpm ci --v1\n```")
+    assert main([]) == 1
+
+
+def test_a_file_that_is_not_text_is_refused(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    Path("README.md").write_bytes("```sh\nnpm ci\n```".encode("utf-16-le"))
+    Path("README.fa.md").write_text("```sh\nnpm ci\n```")
+    with pytest.raises(SystemExit, match="not UTF-8"):
+        main([])
+
+
+def test_github_warns_when_there_is_nothing_to_check(capsys, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    Path("README.md").write_text("x")
+    assert main(["--format", "github"]) == 0
+    assert capsys.readouterr().out.startswith("::warning title=polyreadme::no translations")
+
+
+@pytest.mark.skipif(sys.platform == "win32" or not shutil.which("bash"), reason="needs bash")
+@pytest.mark.parametrize("separator", [" ", "\n"])
+def test_the_action_checks_every_listed_file(separator, tmp_path):
+    root = Path(__file__).parent.parent
+    script = textwrap.dedent((root / "action.yml").read_text("utf-8").split("run: |\n")[1])
+    (tmp_path / "README.md").write_text("```sh\nnpm ci --v2\n```")
+    names = ["README.fa.md", "README.it.md", "README.fr.md"]
+    for name in names:
+        (tmp_path / name).write_text("```sh\nnpm ci --v1\n```")
+    env = {
+        "PATH": str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"],
+        "PYTHONPATH": str(root / "src"),
+        "GITHUB_STEP_SUMMARY": str(tmp_path / "summary.md"),
+        "SOURCE": "README.md",
+        "TRANSLATIONS": separator.join(names) + separator,
+        "STRICT": "false",
+        "FAIL": "true",
+    }
+    command = ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script]
+    done = subprocess.run(command, cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert done.returncode == 1
+    for name in names:
+        assert f"::error file={name}," in done.stdout

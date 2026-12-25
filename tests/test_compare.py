@@ -22,10 +22,23 @@ def commands(source, translation):
         ("export API_KEY=x-1", "export API=x-1"),
         ("pip install foo-bar", "pip install foo-baz"),
         ("npm run dev:all", "npm run dev:old"),
+        ("npm run dev -- --port 3000", "npm run dev -- --port 9999"),
+        ("cargo run -- --config a.toml", "cargo run -- --delete a.toml"),
+        ("pip install foo==2.4", "pip install foo==۱.۹"),
+        ("pip install foo==2.4", "pip install foo==۲.۴"),  # pip rejects these digits
     ],
 )
 def test_changed_command_is_an_error(source, translation):
     assert commands(source, translation) == [(translation, source)]
+
+
+def test_a_changed_line_of_a_long_command_is_an_error():
+    source = "docker run -d \\\n  -p 80:80 \\\n  ghcr.io/a/b:2.4"
+    text = "docker run -d \\\n  -p 8080:80 \\\n  ghcr.io/a/b:1.9"
+    assert commands(source, text) == [
+        ("-p 8080:80", "-p 80:80"),
+        ("ghcr.io/a/b:1.9", "ghcr.io/a/b:2.4"),
+    ]
 
 
 @pytest.mark.parametrize(
