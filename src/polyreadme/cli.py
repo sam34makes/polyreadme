@@ -13,7 +13,7 @@ from . import __version__
 from .compare import Comparison, compare
 from .discover import find_translations
 from .markdown import Document, read
-from .report import as_github, as_json, as_markdown, as_text
+from .report import as_github, as_json, as_markdown, as_text, escape
 
 FORMATS = {"text": as_text, "json": as_json, "md": as_markdown, "github": as_github}
 
@@ -24,9 +24,14 @@ def _read(path: Path) -> Document:
     except ValueError:  # another drive on Windows
         shown = str(path)
     try:
-        return read(path.read_text("utf-8", errors="replace"), shown)
+        with path.open("rb") as file:
+            utf16 = file.read(2) in (b"\xff\xfe", b"\xfe\xff")  # what PowerShell 5 writes
+        text = path.read_text("utf-16" if utf16 else "utf-8", errors="replace")
     except OSError as exc:
         raise SystemExit(f"polyreadme: cannot read {path}: {exc.strerror}") from None
+    if "\0" in text:
+        raise SystemExit(f"polyreadme: cannot read {path}: not UTF-8 text")
+    return read(text, shown)
 
 
 def _pattern(text: str) -> str:
@@ -69,7 +74,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     source = _read(args.source)
     paths = args.translations or find_translations(args.source)
     if not paths:
-        print(f"polyreadme: no translations of {args.source} found", file=sys.stderr)
+        nothing = f"no translations of {args.source} found"
+        if args.format == "github":
+            print(f"::warning title=polyreadme::{escape(nothing)}")
+        else:
+            print(f"polyreadme: {nothing}", file=sys.stderr)
         return 0
     results: list[Comparison] = [compare(source, _read(p), args.ignore) for p in paths]
     print(FORMATS[args.format](results, 0 if args.all else 10))

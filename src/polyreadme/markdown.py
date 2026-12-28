@@ -35,7 +35,8 @@ TOOLS = set(
     uv uvx vcpkg wget winget yarn yum""".split()
 )
 
-_FENCE = re.compile(r"^\s*(?:>\s?)*\s*(`{3,}|~{3,})\s*\{?\.?([\w+#-]*)")
+_FENCE = re.compile(r"^\s*(?:>\s?)*\s*(`{3,}(?!.*`)|~{3,})\s*\{?\.?([\w+#-]*)")
+_LIST_MARK = re.compile(r"^\s*(?:>\s?)*\s*(?:(?:[-*+]|\d{1,9}[.)])\s+)+(?=`{3}|~{3})")
 _HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 _HTML_HEADING = re.compile(r"<h([1-6])[^>]*>(.*?)</h\1>", re.IGNORECASE)
 _INLINE = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
@@ -53,7 +54,10 @@ _NOT_NAMES = set(
     with""".split()
 )
 _COMMENT = re.compile(r"(?:^|\s)(?:#(?!!)|//|--\s|;;|<!--).*$")
-_PROMPT = re.compile(r"^(?:\$|%|>|PS [^>]*>|C:\\[^>]*>|❯|➜)\s+")
+_SHELL_COMMENT = re.compile(r"(?:^|\s)(?:#(?!!)|//|;;|<!--).*$")
+"""Not --, which passes the rest of a line on: npm run dev -- --port 80."""
+_PROMPT = re.compile(r"^(?:(\$|PS [^>]*>|C:\\[^>]*>|❯|➜)|%|>)\s+")
+"""Group 1 is a sure sign of a command. The others also occur in output."""
 
 
 @dataclass(frozen=True)
@@ -100,17 +104,17 @@ def read(text: str, path: str = "") -> Document:
     """Collect the facts of one Markdown document."""
     doc = Document(path, text)
     fence = language = ""
-    comment = False
+    comment = continued = False
     for number, raw in enumerate(text.lstrip("\ufeff").splitlines(), 1):
-        match = _FENCE.match(raw)
+        match = _FENCE.match(raw if fence else _LIST_MARK.sub("", raw))
         if fence:
             if match and match[1][0] == fence[0] and len(match[1]) >= len(fence) and not match[2]:
                 fence = ""
             else:
-                _code_line(doc, raw, language, number)
+                continued = _code_line(doc, raw, language, number, continued)
             continue
         if match:
-            fence, language = match[1], match[2].lower()
+            fence, language, continued = match[1], match[2].lower(), False
             continue
         line, comment = _without_comments(raw, comment)
         heading = _HEADING.match(line)
@@ -147,20 +151,30 @@ def _add(
     doc.facts.append(Fact(kind, text, line, key, len(doc.headings), in_block))
 
 
-def _code_line(doc: Document, raw: str, language: str, number: int) -> None:
+def _code_line(doc: Document, raw: str, language: str, number: int, continued: bool) -> bool:
+    """Add one line of a code block. True when its command goes on in the next line."""
+    shell = language in SHELL | SESSION | PLAIN
     line = re.sub(r"^\s*(?:>\s)*", "", raw)
+    prompt = _PROMPT.match(line)
     line = _PROMPT.sub("", line)
-    bare = _COMMENT.sub("", line).strip().rstrip("\\").strip()
+    line = (_SHELL_COMMENT if shell else _COMMENT).sub("", line).strip()
+    goes_on = shell and line.endswith("\\")
+    bare = line.rstrip("\\").strip()
     # Translators may translate strings and output, so only plain ASCII is compared.
-    if len(bare) < 4 or not bare.isascii() or not re.search(r"[A-Za-z]{2}", bare):
-        return
+    # Digits are the exception: a command with ۲.۴ in it does not run.
+    if len(bare) < 4 or not latin_digits(bare).isascii():
+        return continued and goes_on
+    if not continued and not re.search(r"[A-Za-z]{2}", bare):
+        return False
     program = _program(bare)
-    if (program in TOOLS and language in SHELL | SESSION | PLAIN) or (
-        language in SHELL and re.fullmatch(r"[a-z0-9_./~-][\w./~-]*", program)
+    marked = language in SHELL or (shell and prompt is not None and prompt[1] is not None)
+    if continued or (
+        (shell and program in TOOLS)
+        or (marked and re.fullmatch(r"[a-z0-9_./~-][\w./~-]*", program))
     ):
         kind = "command"
-    elif language in SHELL | SESSION | PLAIN:
-        return  # Output, diagrams and lists: often translated, rightly.
+    elif shell:
+        return False  # Output, diagrams and lists: often translated, rightly.
     else:
         kind = "code"
     _add(
@@ -171,6 +185,7 @@ def _code_line(doc: Document, raw: str, language: str, number: int) -> None:
         _code_key(bare.rstrip(",;")),
         in_block=True,
     )
+    return goes_on
 
 
 def _code_key(code: str) -> str:

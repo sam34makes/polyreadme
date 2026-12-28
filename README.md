@@ -73,7 +73,8 @@ words, `/en/` to `/fr/` in links, `guide-en.md` to `guide-fr.md`, badges and con
 
 ## How well does it work?
 
-I tested it on 80 public projects that I hadn't used while building it, with 361 translations.
+I tested version 0.1.0 on 80 public projects that I hadn't used while building it, with 361
+translations. Later versions read more commands, and this test hasn't been repeated with them.
 
 - **It finds planted errors.** I put one wrong command or version at a time into real translations. It
   reported 343 of 366 (94%).
@@ -92,6 +93,10 @@ The [results](results/RESULTS.md) list every alert with links, and the two earli
 - It compares facts by their place in the file. If a translation was reordered, a wrong command can
   become a note instead of an error.
 - It doesn't open links, and it doesn't compare relative ones.
+- It reads code between ` ``` ` or `~~~` lines. Code that is only indented, or inside `<pre>`, is not
+  checked.
+- It checks versions with a dot next to a capitalised name, such as `Python 3.12`. It skips `Node 18`,
+  `node 18.2`, "Python version 3.12" and versions at the end of a table cell.
 - A command that was rewritten beyond recognition is reported as one missing and one extra note.
 
 ## Related work
@@ -100,8 +105,11 @@ The [results](results/RESULTS.md) list every alert with links, and the two earli
   They found errors in URLs in 14% and 32% of them, and in code in 2% and 18%. In large projects, the
   English README got a median of 8.5 commits in six months, and its translations got 0.
 - [readme-i18n-sentinel](https://github.com/sugurutakahashi-1234/readme-i18n-sentinel) checks that a
-  translation has the same sections, line positions and line count. Use it if you want translations
-  that match line by line.
+  translation has the same sections, line positions and line count, and with an option that code blocks
+  are identical. Use it if you want translations that match line by line.
+- [Co-op Translator](https://github.com/Azure/co-op-translator) translates Markdown with an LLM service
+  and stores a hash of the source, so it can say which of its translations are stale. polyreadme needs no
+  stored state, so it also works on translations made by hand or with another tool.
 
 ## About
 

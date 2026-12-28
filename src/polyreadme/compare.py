@@ -198,7 +198,8 @@ def _pair(
 def _similarity(kind: str, a: Fact, b: Fact) -> float:
     if kind == "version":
         return float(a.key.split()[0] == b.key.split()[0])
-    if kind == "command" and a.key.split()[0] != b.key.split()[0]:
+    # A long command may have an image and its tag, such as app:1.9, on a line of its own.
+    if kind == "command" and a.key.split()[0].split(":")[0] != b.key.split()[0].split(":")[0]:
         return 0.0
     if kind == "command" and b.key.startswith(a.key + " "):
         return 0.9  # The end of the command was lost.

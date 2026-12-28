@@ -100,12 +100,12 @@ def as_github(comparisons: list[Comparison], limit: int = 10) -> str:
         shown = c.errors + _rest(c)[: max(0, limit - len(c.errors))]
         for f in shown:
             level = "error" if f.is_error else "notice"
-            text = _escape(message(f, c.source.path))
-            path = _escape(c.translation.path).replace(",", "%2C").replace(":", "%3A")
+            text = escape(message(f, c.source.path))
+            path = escape(c.translation.path).replace(",", "%2C").replace(":", "%3A")
             lines.append(f"::{level} file={path},line={f.line or 1},title=polyreadme::{text}")
         lines.append(f"{c.translation.path}: {len(c.errors)} errors, {summary(c)}")
     return "\n".join(lines)
 
 
-def _escape(text: str) -> str:
+def escape(text: str) -> str:
     return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")

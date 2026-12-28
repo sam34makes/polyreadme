@@ -47,5 +47,11 @@ One error at a time was put into translations of the same 80 projects, at most t
 The first version was tested on 80 other projects. Only 24 of 63 alerts were real, so the matching was
 rebuilt to compare lines that stand in the same place. A second test on 80 new projects gave 10 real of 29,
 the rest harmless localisation such as `--lang zh` turned into `--lang ja`, which is now allowed. The table above is the third
-test, on 80 projects unseen until then. The tool was not changed afterwards. Repositories were chosen by
+test, on 80 projects unseen until then. Version 0.1.0 is the tool that was tested. Repositories were chosen by
 hand-written searches, so they are not a random sample of GitHub.
+
+## After version 0.1.0
+
+The reader was later fixed to stop skipping some commands (see the [changelog](../CHANGELOG.md)). The numbers
+above were not measured again, because the texts of the 80 projects are not in this repository. On the 14
+translations linked in the first table, the fixed version raises the same alerts as 0.1.0.

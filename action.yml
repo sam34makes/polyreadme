@@ -9,7 +9,7 @@ inputs:
     description: The README that the translations were made from
     default: README.md
   translations:
-    description: Translated files, separated by spaces. Empty means find them.
+    description: Translated files, separated by spaces or new lines. Empty means find them.
     default: ""
   strict:
     description: Set to true to fail on notes as well as errors
@@ -32,7 +32,7 @@ runs:
         options=()
         [ "$STRICT" = "true" ] && options+=(--strict)
         [ "$FAIL" = "false" ] && options+=(--exit-zero)
-        read -r -a files <<< "$TRANSLATIONS"
+        read -r -d '' -a files <<< "$TRANSLATIONS" || true  # -d '' reads every line
         python=$(command -v python3 || command -v python)
         "$python" -m polyreadme --format md --exit-zero -- "$SOURCE" "${files[@]}" >> "$GITHUB_STEP_SUMMARY"
         "$python" -m polyreadme --format github "${options[@]}" -- "$SOURCE" "${files[@]}"
